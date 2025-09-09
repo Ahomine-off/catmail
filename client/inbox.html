@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Boîte CatMail 📬</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="auth-bar" class="auth-bar"></div>
+
+  <div class="container">
+    <h1>Ma boîte CatMail 🐾</h1>
+
+    <div class="tabs">
+      <button onclick="showSection('received')">📨 Messages reçus</button>
+      <button onclick="showSection('sent')">📤 Messages envoyés</button>
+    </div>
+
+    <div id="received"></div>
+    <div id="sent" style="display:none;"></div>
+    <a href="index.html" class="catmail-button">✏️ Écrire un CatMail</a>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    const decoded = parseToken(token);
+    const username = decoded?.username;
+
+    const authBar = document.getElementById('auth-bar');
+    authBar.innerHTML = decoded
+      ? `👋 <strong>${username}</strong> | <button onclick="logout()">Se déconnecter</button>`
+      : `<a href="login.html">Se connecter</a> | <a href="register.html">S'inscrire</a>`;
+
+    function logout() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      location.href = "login.html";
+    }
+
+    function parseToken(token) {
+      try {
+        const payload = token.split('.')[1];
+        return JSON.parse(atob(payload));
+      } catch {
+        return null;
+      }
+    }
+
+    function showSection(section) {
+      document.getElementById('received').style.display = section === 'received' ? 'block' : 'none';
+      document.getElementById('sent').style.display = section === 'sent' ? 'block' : 'none';
+    }
+
+    if (!decoded || !username) {
+      location.href = "logout.html";
+    } else {
+      fetch(`/inbox/${username}`, {
+        headers: { Authorization: token }
+      })
+      .then(res => {
+        if (res.status === 403 || res.status === 401) {
+          location.href = "logout.html";
+          return;
+        }
+        return res.json();
+      })
+      .then(data => {
+        if (!data || !data.success) return;
+
+        const received = document.getElementById('received');
+        if (data.inbox.length > 0) {
+          received.innerHTML = "";
+          data.inbox.forEach(mail => {
+            const div = document.createElement('div');
+            div.className = 'mail';
+            div.innerHTML = `
+              <div class="header">${mail.sender} → ${mail.recipient}</div>
+              <div class="subject">${mail.subject || "(Sans sujet)"}</div>
+              <div class="body">${mail.message}</div>
+              <div class="timestamp">${new Date(mail.timestamp).toLocaleString()}</div>
+              <button onclick="replyTo('${mail.sender}', '${mail.subject || ""}')">Répondre</button>
+              ${mail.replyToMessage ? `<button onclick="showMessage('${mail.replyToMessage.replace(/"/g, '\\"')}')">Voir le message d'origine</button>` : ""}
+            `;
+            received.appendChild(div);
+          });
+        } else {
+          received.textContent = "📭 Aucun message reçu.";
+        }
+
+        // Messages envoyés
+        fetch(`/sent/${username}`, {
+          headers: { Authorization: token }
+        })
+        .then(res => res.json())
+        .then(sentData => {
+          const sent = document.getElementById('sent');
+          if (sentData.success && sentData.sent.length > 0) {
+            sent.innerHTML = "";
+            sentData.sent.forEach(mail => {
+              const div = document.createElement('div');
+              div.className = 'mail';
+              div.innerHTML = `
+                <div class="header">${mail.sender} → ${mail.recipient}</div>
+                <div class="subject">${mail.subject || "(Sans sujet)"}</div>
+                <div class="body">${mail.message}</div>
+                <div class="timestamp">${new Date(mail.timestamp).toLocaleString()}</div>
+                <button onclick="showMessage('${mail.message.replace(/"/g, '\\"')}')">Voir le message</button>
+              `;
+              sent.appendChild(div);
+            });
+          } else {
+            sent.textContent = "📤 Aucun message envoyé.";
+          }
+        });
+      });
+    }
+
+    function showMessage(msg) {
+      alert(msg);
+    }
+
+    function replyTo(sender, subject) {
+      location.href = `index.html?to=${encodeURIComponent(sender)}&subject=${encodeURIComponent("Re: " + subject)}`;
+    }
+
+    showSection('received');
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Déconnexion 🐾</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>🚪 Se déconnecter</h1>
+    <p>Ton session CatMail a été invalidée ou le compte n'existe pas.</p>
+    <button onclick="logout()">🔐 Revenir à la connexion</button>
+  </div>
+
+  <script>
+    function logout() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = "login.html";
+    }
+    // Auto-déconnecte dès chargement
+    logout();
+  </script>
+</body>
+</html>
