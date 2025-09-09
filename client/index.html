@@ -2,22 +2,73 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>CatMail 🐾</title>
+  <title>Envoyer un CatMail</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Bienvenue dans CatMail 🐱📬</h1>
+  <div id="auth-bar" class="auth-bar"></div>
 
-  <form id="sendMailForm">
-    <input type="text" placeholder="Expéditeur" name="from" required>
-    <input type="text" placeholder="Destinataire" name="to" required>
-    <input type="text" placeholder="Sujet" name="subject">
-    <textarea name="message" placeholder="Message félin..." required></textarea>
-    <button type="submit">Envoyer 🐾</button>
-  </form>
+  <div class="container">
+    <h1>Envoyer un CatMail ✉️</h1>
+    <form id="mailForm">
+      <input type="text" name="recipient" placeholder="Destinataire" required />
+      <input type="text" name="subject" placeholder="Sujet (optionnel)" />
+      <textarea name="message" rows="4" placeholder="Message doux 🐾" required></textarea>
+      <button type="submit">Envoyer</button>
+    </form>
+    <p id="status"></p>
+    <a href="inbox.html">📬 Voir la boîte</a>
+  </div>
 
-  <div id="inbox"></div>
+  <script>
+    const token = localStorage.getItem('token');
+    const decoded = parseToken(token);
+    const authBar = document.getElementById('auth-bar');
 
-  <script src="script.js"></script>
+    authBar.innerHTML = decoded
+      ? `👋 <strong>${decoded.username}</strong> | <button onclick="logout()">Se déconnecter</button>`
+      : `<a href="login.html">Se connecter</a> | <a href="register.html">S'inscrire</a>`;
+
+    function logout() {
+      localStorage.removeItem('token');
+      location.href = "login.html";
+    }
+
+    function parseToken(token) {
+      try {
+        const payload = token.split('.')[1];
+        return JSON.parse(atob(payload));
+      } catch {
+        return null;
+      }
+    }
+
+    const form = document.getElementById('mailForm');
+    const status = document.getElementById('status');
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      if (!token) {
+        status.textContent = "😿 Tu n'es pas connecté.";
+        return;
+      }
+
+      const data = Object.fromEntries(new FormData(form));
+      fetch('/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': token
+        },
+        body: JSON.stringify(data)
+      })
+      .then(res => res.json())
+      .then(result => {
+        status.textContent = result.success ? "✅ Message envoyé !" : "❌ " + result.error;
+        if (result.success) form.reset();
+      })
+      .catch(() => status.textContent = "😿 Erreur serveur.");
+    });
+  </script>
 </body>
 </html>
